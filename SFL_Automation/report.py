@@ -84,33 +84,9 @@ def adjust_top(val):
 def draw_players(spieler):
     html_parts = []
 
-    # DIE GESAMTE MANNSCHAFT wird als eine Einheit verschoben:
-    # Torhüter + 10 Feldspieler. Relative Abstände bleiben exakt gleich.
-    positions = []
-    for i, p in enumerate(spieler or []):
-        if not isinstance(p, dict):
-            continue
-        try:
-            x = float(p.get("left", p.get("x", 50)))
-            y = float(p.get("top", p.get("y", 50)))
-        except (TypeError, ValueError):
-            continue
-        positions.append((i, x, y))
-
-    if positions:
-        team_center_x = sum(x for _, x, _ in positions) / len(positions)
-        team_center_y = sum(y for _, _, y in positions) / len(positions)
-
-        # Ein gemeinsamer Offset für ALLE Spieler.
-        offset_x = 50.0 - team_center_x
-        offset_y = 50.0 - team_center_y
-    else:
-        offset_x = 0.0
-        offset_y = 0.0
-
-    valid_indices = {i for i, _, _ in positions}
-
-    for i, p in enumerate(spieler or []):
+    # Originale Positionskoordinaten unveraendert verwenden.
+    # Keine automatische Zentrierung der gesamten Mannschaft.
+    for p in spieler or []:
         if not isinstance(p, dict):
             continue
 
@@ -119,12 +95,14 @@ def draw_players(spieler):
         left = p.get("left", p.get("x", 50))
         top = p.get("top", p.get("y", 50))
 
-        if i in valid_indices:
-            left = float(left) + offset_x
-            top = float(top) + offset_y
+        try:
+            left = float(left)
+            top = float(top)
+        except (TypeError, ValueError):
+            continue
 
         html_parts.append(f"""
-<div class="player" style="left:{html.escape(str(left))}%;top:{html.escape(str(top))}%">
+<div class="player" style="left:{left}%;top:{top}%">
     <div class="player_circle">{html.escape(str(nummer))}</div>
     <div class="player_name">{html.escape(str(name))}</div>
     <div class="player_position"></div>
