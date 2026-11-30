@@ -101,6 +101,11 @@ def draw_players(spieler):
         except (TypeError, ValueError):
             continue
 
+        # Die komplette Spieleraufstellung als Einheit verschieben.
+        # Das Spielfeld selbst und seine Linien bleiben unverändert.
+        left += 8.0
+        top += 8.0
+
         html_parts.append(f"""
 <div class="player" style="left:{left}%;top:{top}%">
     <div class="player_circle">{html.escape(str(nummer))}</div>
