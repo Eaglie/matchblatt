@@ -376,74 +376,46 @@ def _tm_player_value(player, *keys):
 
 
 def _tm_make_coordinates(players, formation, is_home):
-    has_real_coordinates = True
+    """
+    Übernimmt ausschliesslich echte Positionskoordinaten aus der API.
 
+    Die API-Reihenfolge ist keine verlässliche taktische Positionsangabe.
+    Fehlen Koordinaten, wird deshalb bewusst keine Formation anhand der
+    Listenreihenfolge erfunden. Der Aufrufer muss dann die originale
+    Transfermarkt-Aufstellung samt CSS-Koordinaten auslesen.
+    """
+    if not isinstance(players, list) or len(players) != 11:
+        return []
+
+    result = []
     for player in players:
         if not isinstance(player, dict):
-            has_real_coordinates = False
-            break
+            return []
 
+        name = _tm_player_value(player, "name", "playerName", "fullName")
+        number = _tm_player_value(
+            player, "shirtNumber", "shirt_number", "number", "jerseyNumber"
+        )
         left = _tm_player_value(player, "styleLeft", "style_left", "left", "x")
         top = _tm_player_value(player, "styleTop", "style_top", "top", "y")
 
         try:
-            if left is None or top is None:
-                raise ValueError
-            float(left)
-            float(top)
+            left = float(left)
+            top = float(top)
         except (TypeError, ValueError):
-            has_real_coordinates = False
-            break
+            return []
 
-    if has_real_coordinates:
-        result = []
-        for player in players:
-            name = _tm_player_value(player, "name", "playerName", "fullName")
-            number = _tm_player_value(player, "shirtNumber", "shirt_number", "number", "jerseyNumber")
-            left = float(_tm_player_value(player, "styleLeft", "style_left", "left", "x"))
-            top = float(_tm_player_value(player, "styleTop", "style_top", "top", "y"))
+        if not name:
+            return []
 
-            if name:
-                result.append({
-                    "nummer": str(number) if number is not None else "",
-                    "name": str(name).strip(),
-                    "x": left,
-                    "y": top,
-                })
-        return result
+        result.append({
+            "nummer": str(number) if number is not None else "",
+            "name": str(name).strip(),
+            "x": left,
+            "y": top,
+        })
 
-    nums = [int(x) for x in re.findall(r"\d+", formation or "")]
-    if sum(nums) != 10:
-        nums = [4, 3, 3]
-
-    rows = [1] + nums
-    if sum(rows) != len(players):
-        rows = [1, len(players) - 1]
-
-    y_values = [88.0, 70.0, 50.0, 31.0, 16.0]
-    result = []
-    index = 0
-    for row_index, count in enumerate(rows):
-        if count <= 0:
-            continue
-        y = y_values[min(row_index, len(y_values) - 1)]
-        for j in range(count):
-            if index >= len(players):
-                break
-            x = 50.0 if count == 1 else 12.0 + (76.0 * j / (count - 1))
-            player = players[index]
-            name = _tm_player_value(player, "name", "playerName", "fullName")
-            number = _tm_player_value(player, "shirtNumber", "shirt_number", "number", "jerseyNumber")
-            if name:
-                result.append({
-                    "nummer": str(number) if number is not None else "",
-                    "name": str(name).strip(),
-                    "x": x,
-                    "y": y if is_home else 100.0 - y,
-                })
-            index += 1
-
-    return result
+    return result if len(result) == 11 else []
 
 
 def _lade_transfermarkt_api(url, teamname):
@@ -726,7 +698,7 @@ def _lade_transfermarkt_von_spielplan(url, teamname):
     # Für den Matchbericht zuerst die API versuchen.
     api_data = _lade_transfermarkt_api(report_url, teamname)
 
-    if api_data:
+    if api_data and len(api_data.get("spieler", [])) == 11:
         heim_team = api_data["heim_team"]
         gast_team = api_data["gast_team"]
 
@@ -744,6 +716,9 @@ def _lade_transfermarkt_von_spielplan(url, teamname):
             "absenzen": {},
             "is_home": api_data["is_home"],
         }
+
+    # Ohne echte API-Koordinaten muss die Originalgrafik aus dem
+    # Transfermarkt-Spielbericht ausgewertet werden.
 
     # API nicht verfügbar: echten Matchbericht laden und wie bisher
     # mit BeautifulSoup auswerten.
@@ -808,7 +783,7 @@ def lade_transfermarkt(url, teamname):
     try:
         api_data = _lade_transfermarkt_api(url, teamname)
 
-        if api_data:
+        if api_data and len(api_data.get("spieler", [])) == 11:
             heim_team = api_data["heim_team"]
             gast_team = api_data["gast_team"]
 
@@ -826,6 +801,9 @@ def lade_transfermarkt(url, teamname):
                 "absenzen": {},
                 "is_home": api_data["is_home"],
             }
+
+        # Die API liefert keine vollständigen Originalkoordinaten:
+        # deshalb unten die echte Transfermarkt-Aufstellung auslesen.
 
     except Exception as e:
         print(f"API-Fehler (nutze Web-Scraping): {e}")
