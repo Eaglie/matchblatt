@@ -103,7 +103,7 @@ def draw_players(spieler):
 
         # Die komplette Spieleraufstellung als Einheit verschieben.
         # Das Spielfeld selbst und seine Linien bleiben unverändert.
-        left += 8.0
+        left += 10.0
         top += 8.0
 
         html_parts.append(f"""
